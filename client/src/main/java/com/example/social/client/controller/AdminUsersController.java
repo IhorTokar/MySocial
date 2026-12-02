@@ -1,5 +1,6 @@
 package com.example.social.client.controller;
 
+import com.example.social.client.util.SceneUtil;
 import com.example.social.client.service.AdminApiService;
 import com.example.social.client.service.ApiClient;
 import com.example.social.client.util.AdminFormat;
@@ -295,6 +296,7 @@ public class AdminUsersController {
     private static boolean confirm(String text) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, text);
         alert.setHeaderText(null);
+        SceneUtil.styleDialog(alert);
         Optional<ButtonType> result = alert.showAndWait();
         return result.isPresent() && result.get() == ButtonType.OK;
     }

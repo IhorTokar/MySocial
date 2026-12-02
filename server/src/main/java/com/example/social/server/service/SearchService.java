@@ -13,7 +13,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -95,7 +99,7 @@ public class SearchService {
         if (semantic && !isTagSearch) {
             List<Double> vector = embeddingApiService.embed(normalizedQuery);
             if (vector != null) {
-                return new SearchResultDto(userDtos, semanticPosts(vector, currentUserId),
+                return new SearchResultDto(userDtos, semanticPosts(vector, normalizedQuery, currentUserId),
                         SearchResultDto.MODE_SEMANTIC);
             }
         }
@@ -111,10 +115,21 @@ public class SearchService {
         return new SearchResultDto(userDtos, postDtos, mode);
     }
 
-    /** Пости за спаданням схожості з запитом; у кожного — matchScore (косинусна схожість). */
-    private List<PostResponseDto> semanticPosts(List<Double> vector, Long currentUserId) {
-        List<PostEmbeddingRepository.Neighbour> nearest =
-                postEmbeddingRepository.findNearest(vector, POST_LIMIT, MIN_SEMANTIC_SIMILARITY);
-        return postService.toDtosWithScores(nearest, currentUserId);
+    /**
+     * Гібридний пошук ({@link HybridSearch}): найближчі за вектором пости і пости, що містять запит
+     * дослівно, впорядковані за схожістю з бонусом за збіг слів; у кожного — matchScore (косинусна схожість).
+     */
+    private List<PostResponseDto> semanticPosts(List<Double> vector, String query, Long currentUserId) {
+        Map<Long, Double> similarity = new HashMap<>();
+        postEmbeddingRepository.findNearest(vector, POST_LIMIT, MIN_SEMANTIC_SIMILARITY)
+                .forEach(n -> similarity.put(n.postId(), n.similarity()));
+        Set<Long> keywordMatches = new HashSet<>();
+        postRepository.searchPostsByText(query, PageRequest.of(0, POST_LIMIT))
+                .forEach(p -> keywordMatches.add(p.getPostId()));
+        List<Long> missing = keywordMatches.stream().filter(id -> !similarity.containsKey(id)).toList();
+        similarity.putAll(postEmbeddingRepository.findSimilarityTo(vector, missing));
+        List<PostEmbeddingRepository.Neighbour> ranked =
+                HybridSearch.rank(similarity, keywordMatches, MIN_SEMANTIC_SIMILARITY, POST_LIMIT);
+        return postService.toDtosWithScores(ranked, currentUserId);
     }
 }

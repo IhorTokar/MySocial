@@ -201,7 +201,7 @@ public class ProfileController {
             javafx.stage.Stage modal = new javafx.stage.Stage();
             modal.initModality(javafx.stage.Modality.APPLICATION_MODAL);
             modal.setTitle("Редагувати пост");
-            modal.setScene(SceneUtil.create(root, 500, 420));
+            modal.setScene(SceneUtil.createDialog(modal, root, 500, 420));
             modal.showAndWait();
         } catch (java.io.IOException e) {
             statusLabel.getStyleClass().setAll("error-label");
@@ -372,7 +372,7 @@ public class ProfileController {
 
             javafx.stage.Stage editStage = new javafx.stage.Stage();
             editStage.setTitle("Редагувати профіль");
-            editStage.setScene(SceneUtil.create(root, 460, 720));
+            editStage.setScene(SceneUtil.createDialog(editStage, root, 460, 720));
             editStage.initModality(javafx.stage.Modality.APPLICATION_MODAL);
             editStage.initOwner(editProfileButton.getScene().getWindow());
             editStage.showAndWait();

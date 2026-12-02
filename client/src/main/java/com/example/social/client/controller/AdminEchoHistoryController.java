@@ -1,5 +1,6 @@
 package com.example.social.client.controller;
 
+import com.example.social.client.util.SceneUtil;
 import com.example.social.client.service.AdminApiService;
 import com.example.social.client.service.AdminApiService.ScenarioStep;
 import com.example.social.client.service.ApiClient;
@@ -196,6 +197,7 @@ public class AdminEchoHistoryController {
                         + "• триває 1–3 хвилини; NLP-сервіс і Neo4j мають бути запущені.\n\n"
                         + "Порада: розгорніть вікно на весь екран — рисунки будуть більшими.");
         confirm.setHeaderText(null);
+        SceneUtil.styleDialog(confirm);
         Optional<ButtonType> answer = confirm.showAndWait();
         if (answer.isEmpty() || answer.get() != ButtonType.OK) {
             return;
@@ -237,6 +239,7 @@ public class AdminEchoHistoryController {
                 "Видалити тестові групи echo_a1…a8 та echo_b1…b8 разом з їхніми постами й підписками?\n"
                         + "Знімки історії лишаться.");
         confirm.setHeaderText(null);
+        SceneUtil.styleDialog(confirm);
         Optional<ButtonType> answer = confirm.showAndWait();
         if (answer.isEmpty() || answer.get() != ButtonType.OK) {
             return;

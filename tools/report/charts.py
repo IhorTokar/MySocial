@@ -285,6 +285,46 @@ def parse_time(value):
     return datetime.fromisoformat(str(value).replace("Z", "")[:19])
 
 
+def snapshot_ticks(items, max_labels=12, community=None):
+    """
+    Підписи осі знімків: номер (і дата, коли змінюється) — не під кожним знімком, а під кожним k-м,
+    щоб при 20+ знімках підписи не злипались. Перший, останній і знімки, де змінилась спільнота
+    (якщо передано community), підписуються завжди. Повертає (позиції з одиниці, підписи).
+    """
+    n = len(items)
+    step = max(1, -(-n // max_labels))   # округлення вгору
+    keep = {i for i in range(n) if i % step == 0}
+    keep.add(n - 1)
+    if community is not None:
+        # зміна спільноти — теж підписується, якщо поруч (ближче ніж через один знімок) іще немає підпису
+        for i in range(1, n):
+            if community(items[i]) != community(items[i - 1]) and all(abs(i - k) >= 2 for k in keep):
+                keep.add(i)
+    # останній не повинен стояти впритул до попереднього підпису
+    ordered = sorted(keep)
+    if len(ordered) > 2 and ordered[-1] - ordered[-2] < max(2, step // 2 + 1) and ordered[-2] != 0:
+        keep.discard(ordered[-2])
+    positions, labels = [], []
+    previous_day, previous_comm, last_dated, lifted = None, None, -2, False
+    for idx, i in enumerate(sorted(keep)):
+        item = items[i]
+        day = f"{parse_time(item['createdAt']):%d.%m}"
+        parts = [f"#{item['snapshotId']}"]
+        if day != previous_day:
+            # дві дати на сусідніх підписах — друга на рядок нижче
+            lifted = idx - last_dated == 1 and not lifted
+            parts.append(("\n" if lifted else "") + day)
+            last_dated = idx
+        if community is not None and community(item) != previous_comm:
+            parts.append(f"сп. {community(item)}")
+        previous_day = day
+        if community is not None:
+            previous_comm = community(item)
+        positions.append(i + 1)
+        labels.append("\n".join(parts))
+    return positions, labels
+
+
 def echo_history_chart(history, out):
     if not history:
         return
@@ -312,20 +352,10 @@ def echo_history_chart(history, out):
     bottom.yaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
     bottom.set_ylim(0, max(counts) * 1.3 + 1)
 
-    # дата — лише під першим знімком кожного дня, інакше підписи налізають один на одний
-    # (якщо дві дати поруч — друга опускається на рядок нижче)
-    labels, previous_day, last_dated, lifted = [], None, -2, False
-    for i, s in enumerate(history):
-        day = f"{parse_time(s['createdAt']):%d.%m}"
-        if day == previous_day:
-            labels.append(f"#{s['snapshotId']}")
-        else:
-            lifted = i - last_dated == 1 and not lifted
-            labels.append(f"#{s['snapshotId']}\n" + ("\n" if lifted else "") + day)
-            last_dated = i
-        previous_day = day
-    bottom.set_xticks(xs, labels, fontsize=7)
-    bottom.set_xlabel("знімок (номер і дата)")
+    # номер і дата — не під кожним знімком, щоб підписи не злипались (snapshot_ticks)
+    positions, labels = snapshot_ticks(history)
+    bottom.set_xticks(positions, labels, fontsize=7)
+    bottom.set_xlabel("знімок (номер і дата; підписано кожен k-й)")
 
     # різке зростання кількості користувачів — наповнення бази, а не природна зміна мережі
     for i in range(1, len(history)):
@@ -348,7 +378,7 @@ def echo_scenario_chart(steps, out):
         return
     # довгі назви кроків — у два рядки, інакше сусідні підписи злипаються
     labels = [f"Крок {s['step']}\n" + textwrap.fill(STEP_TITLES.get(s["title"], s["title"]), 16,
-                                                   break_on_hyphens=False) for s in steps]
+                                                    break_on_hyphens=False) for s in steps]
     series = [("Група A", lambda s: (s.get("groupA") or {}).get("echoChamberScore")),
               ("Група B", lambda s: (s.get("groupB") or {}).get("echoChamberScore")),
               ("Мережа (зважено)", lambda s: (s.get("snapshot") or {}).get("weightedEchoScore"))]
@@ -406,7 +436,7 @@ def trajectory_chart(data, out, name="trajectory.png"):
                 head = s["title"].replace("Базова мережа", "База").replace("Тиждень ", "Т") if s else f"#{p['snapshotId']}"
                 labels.append(f"{head}\n{p['memberCount']} ос.")
             else:
-                head = f"Крок {s['step']}\n{s['title']}" if s else f"#{p['snapshotId']}"
+                head = f"Крок {s['step']}\n{STEP_TITLES.get(s['title'], s['title'])}" if s else f"#{p['snapshotId']}"
                 labels.append(f"{head}\nспільнота: {p['memberCount']} осіб")
         ax.set_xticks(xs, labels, fontsize=7)
         who = data.get("username") or f"#{data['userId']}"
@@ -420,20 +450,9 @@ def trajectory_chart(data, out, name="trajectory.png"):
         # номер знімка під кожною точкою, дата — лише коли змінюється;
         # номер спільноти — лише коли змінюється (інакше підписи злипаються)
         # (якщо дві дати поруч — друга опускається на рядок нижче)
-        labels, previous_day, previous_community, last_dated, lifted = [], None, None, -2, False
-        for i, p in enumerate(points):
-            day = f"{parse_time(p['createdAt']):%d.%m}"
-            parts = [f"#{p['snapshotId']}"]
-            if day != previous_day:
-                lifted = i - last_dated == 1 and not lifted
-                parts.append(("\n" if lifted else "") + day)
-                last_dated = i
-            if p["community"] != previous_community:
-                parts.append(f"сп. {p['community']}")
-            labels.append("\n".join(parts))
-            previous_day, previous_community = day, p["community"]
-        ax.set_xticks(xs, labels, fontsize=7)
-        ax.set_xlabel("знімок (номер, дата, спільнота — коли змінюються)")
+        positions, labels = snapshot_ticks(points, community=lambda p: p["community"])
+        ax.set_xticks(positions, labels, fontsize=7)
+        ax.set_xlabel("знімок (номер, дата, спільнота — коли змінюються; підписано кожен k-й)")
         ax.set_title(f"Траєкторія користувача #{data['userId']} в ехо-камерах")
     ax.set_xlim(0.5, len(xs) + 0.5)
     ax.set_ylim(0, 1.05)
@@ -822,7 +841,7 @@ def ndcg_dilution_chart(report, out):
     top.set_xlim(shares[0] - 0.03, shares[-1] + 0.05)
     top.set_ylabel(f"NDCG@{k}")
     top.set_title("Ціна розбавлення стрічки постами інших спільнот")
-    top.legend(loc="lower left", fontsize=8)
+    top.legend(loc="upper center", ncols=2, fontsize=8)
 
     own = [r["ownCommunityShareAtK"] for r in rows]
     bars = bottom.bar(shares, own, width=0.05, color=AQUA)

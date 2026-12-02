@@ -1,5 +1,6 @@
 package com.example.social.client.controller;
 
+import com.example.social.client.util.SceneUtil;
 import com.example.social.client.graph.ForceLayout;
 import com.example.social.client.graph.GraphView;
 import com.example.social.client.service.AdminApiService;
@@ -169,6 +170,7 @@ public class AdminGraphController {
                 "Перерахувати спільноти алгоритмом " + algorithmCombo.getValue() + "?\n"
                         + "Номери спільнот і показники ехо-камер зміняться.");
         confirm.setHeaderText(null);
+        SceneUtil.styleDialog(confirm);
         Optional<ButtonType> answer = confirm.showAndWait();
         if (answer.isEmpty() || answer.get() != ButtonType.OK) {
             return;

@@ -1,5 +1,6 @@
 package com.example.social.client.component;
 
+import com.example.social.client.util.SceneUtil;
 import com.example.social.client.service.ApiClient;
 import com.example.social.client.service.LikeApiService;
 import com.example.social.client.service.PostApiService;
@@ -94,7 +95,7 @@ public class PostListCell extends ListCell<PostApiService.PostItem> {
     private boolean commentsExpanded;
 
     private Integer renderedKey;
-    /** true — картка вже у вікні поста: повторно не відкривається, коментарі розгорнуті одразу. */
+    /** true — картка вже у вікні поста: повторно не відкривається; коментарі, як і в стрічці, — за кнопкою. */
     private boolean inDialog;
 
     public PostListCell() {
@@ -274,10 +275,6 @@ public class PostListCell extends ListCell<PostApiService.PostItem> {
             renderedKey = key;
         }
         renderActions(post);
-
-        if (inDialog && !commentsExpanded) {
-            handleComments();   // у вікні поста коментарі видно одразу
-        }
 
         setText(null);
         setGraphic(cardWrapper);
@@ -500,6 +497,8 @@ public class PostListCell extends ListCell<PostApiService.PostItem> {
 
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Видалити цей пост? Дію неможливо скасувати.");
         confirm.setHeaderText(null);
+
+        SceneUtil.styleDialog(confirm);
         var result = confirm.showAndWait();
         if (result.isEmpty() || result.get() != ButtonType.OK) {
             return;

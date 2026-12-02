@@ -62,6 +62,25 @@ public class PostEmbeddingRepository {
                 vectorLiteral, vectorLiteral, limit, minSimilarity);
     }
 
+    /** Косинусна схожість вектора запиту з указаними постами (пости без вектора пропускаються). */
+    public Map<Long, Double> findSimilarityTo(List<Double> vector, List<Long> postIds) {
+        Map<Long, Double> result = new HashMap<>();
+        if (postIds.isEmpty()) {
+            return result;
+        }
+        String vectorLiteral = toVectorLiteral(vector);
+        Long[] idArray = postIds.toArray(new Long[0]);
+        jdbcTemplate.query(
+                "SELECT post_id, 1 - (embedding <=> ?::vector) AS similarity FROM posts " +
+                        "WHERE post_id = ANY(?) AND embedding IS NOT NULL",
+                ps -> {
+                    ps.setString(1, vectorLiteral);
+                    ps.setArray(2, ps.getConnection().createArrayOf("bigint", idArray));
+                },
+                (RowCallbackHandler) rs -> result.put(rs.getLong("post_id"), rs.getDouble("similarity")));
+        return result;
+    }
+
     /** Найближчі за змістом пости до вже збереженого поста (без нього самого). */
     public List<Neighbour> findNearestToPost(long postId, int limit) {
         return jdbcTemplate.query(

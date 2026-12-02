@@ -1,5 +1,6 @@
 package com.example.social.client.controller;
 
+import com.example.social.client.util.SceneUtil;
 import com.example.social.client.service.ApiClient;
 import com.example.social.client.service.ChatConnection;
 import com.example.social.client.service.MessageApiService;
@@ -447,6 +448,7 @@ public class DialogsController {
     private void handleDeleteMessage(Long messageId) {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Видалити це повідомлення?");
         confirm.setHeaderText(null);
+        SceneUtil.styleDialog(confirm);
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isEmpty() || result.get() != ButtonType.OK) {
             return;

@@ -268,6 +268,8 @@ public class SettingsController {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                 "Акаунт буде видалено назавжди разом з усіма постами, коментарями й повідомленнями. Продовжити?");
         confirm.setHeaderText(null);
+
+        SceneUtil.styleDialog(confirm);
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isEmpty() || result.get() != ButtonType.OK) {
             return;

@@ -51,7 +51,7 @@ public class SavedController {
             javafx.stage.Stage modal = new javafx.stage.Stage();
             modal.initModality(javafx.stage.Modality.APPLICATION_MODAL);
             modal.setTitle("Редагувати пост");
-            modal.setScene(SceneUtil.create(root, 500, 420));
+            modal.setScene(SceneUtil.createDialog(modal, root, 500, 420));
             modal.showAndWait();
         } catch (java.io.IOException e) {
             statusLabel.setText("Помилка відкриття редагування: " + e.getMessage());

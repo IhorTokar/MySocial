@@ -1,5 +1,6 @@
 package com.example.social.client.controller;
 
+import com.example.social.client.util.SceneUtil;
 import com.example.social.client.service.AdminApiService;
 import com.example.social.client.service.AdminApiService.AdminApiException;
 import com.example.social.client.service.ApiClient;
@@ -118,6 +119,7 @@ public class AdminWeightsController {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                 "Відновити ваги з версії #" + selected.id() + "? Буде створено нову версію з цими значеннями.");
         confirm.setHeaderText(null);
+        SceneUtil.styleDialog(confirm);
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isEmpty() || result.get() != ButtonType.OK) {
             return;

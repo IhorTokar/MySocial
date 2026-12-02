@@ -10,6 +10,7 @@ public class ClientApplication extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
+        SceneUtil.initMainWindow(stage);   // власна рамка вікна замість системної
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
         Parent root = loader.load();
 

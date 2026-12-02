@@ -850,3 +850,87 @@
     -fx-opacity: 0.45;
     -fx-background-radius: 4px;
 }
+
+/* ===== Власна рамка вікон (WindowChrome) ===== */
+.window-frame {
+    -fx-background-color: -fx-primary-bg;
+    -fx-border-color: -fx-card-border;
+    -fx-border-width: 1px;
+}
+
+.window-bar {
+    -fx-background-color: -fx-secondary-bg;
+    -fx-border-color: transparent transparent -fx-card-border transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 0 6px 0 12px;
+}
+
+.window-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -fx-primary-text;
+}
+
+.window-bar .window-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-padding: 0;
+    -fx-min-width: 36px;
+    -fx-pref-width: 36px;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-cursor: default;
+}
+
+.window-bar .window-button:hover {
+    -fx-background-color: -fx-button-secondary-hover-bg;
+}
+
+.window-bar .window-button:pressed {
+    -fx-background-color: -fx-card-border;
+}
+
+.window-button .window-button-icon {
+    -fx-icon-color: -fx-secondary-text;
+    -fx-icon-size: 14;
+}
+
+.window-bar .window-button:hover .window-button-icon {
+    -fx-icon-color: -fx-primary-text;
+}
+
+.window-bar .window-button-close:hover {
+    -fx-background-color: #E5484D;
+}
+
+.window-bar .window-button-close:pressed {
+    -fx-background-color: #C93A3F;
+}
+
+.window-bar .window-button-close:hover .window-button-icon,
+.window-bar .window-button-close:pressed .window-button-icon {
+    -fx-icon-color: white;
+}
+
+.window-bar .window-button-back .window-button-icon {
+    -fx-icon-color: -fx-accent;
+}
+
+/* ===== Вікна підтвердження (Alert) ===== */
+.app-dialog {
+    -fx-background-color: -fx-secondary-bg;
+    -fx-border-color: -fx-card-border;
+    -fx-border-width: 1px;
+    -fx-padding: 0;
+}
+
+.app-dialog > .content.label {
+    -fx-text-fill: -fx-primary-text;
+    -fx-font-size: 14px;
+    -fx-padding: 18px 20px 6px 20px;
+    -fx-wrap-text: true;
+}
+
+.app-dialog > .button-bar {
+    -fx-padding: 8px 16px 16px 16px;
+}

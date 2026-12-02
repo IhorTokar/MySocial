@@ -97,7 +97,7 @@ public final class AvatarCropDialog {
         stage.initOwner(owner);
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.setResizable(false);
-        stage.setScene(SceneUtil.create(root, VIEW + 60, VIEW + 260));
+        stage.setScene(SceneUtil.createDialog(stage, root, VIEW + 60, VIEW + 260));
         apply();
     }
 

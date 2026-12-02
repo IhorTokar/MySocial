@@ -102,7 +102,7 @@ public final class InterestsDialog {
         stage.setTitle("Ваші теми");
         stage.initOwner(owner);
         stage.initModality(Modality.WINDOW_MODAL);
-        stage.setScene(SceneUtil.create(root, 560, 460));
+        stage.setScene(SceneUtil.createDialog(stage, root, 560, 460));
         stage.show();
     }
 

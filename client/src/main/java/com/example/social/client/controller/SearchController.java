@@ -75,7 +75,8 @@ public class SearchController {
 
     private void updateModeHint() {
         modeHintLabel.setText(semanticMode
-                ? "пости, близькі за змістом, навіть без спільних слів (напр. «де смачно поїсти» знайде пост про ресторан)"
+                ? "пости, близькі за змістом, навіть без спільних слів (напр. «де смачно поїсти» знайде пост про ресторан); "
+                + "пости, де запит є дослівно, — вище"
                 : "пости, де є ці слова, або #тег");
     }
 
@@ -156,7 +157,7 @@ public class SearchController {
             javafx.stage.Stage modal = new javafx.stage.Stage();
             modal.initModality(javafx.stage.Modality.APPLICATION_MODAL);
             modal.setTitle("Редагувати пост");
-            modal.setScene(SceneUtil.create(root, 500, 420));
+            modal.setScene(SceneUtil.createDialog(modal, root, 500, 420));
             modal.showAndWait();
         } catch (java.io.IOException e) {
             statusLabel.setText("Помилка відкриття редагування: " + e.getMessage());

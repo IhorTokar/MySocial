@@ -54,6 +54,25 @@ class CommunityKeywordsTest {
     }
 
     @Test
+    void wordsCommonInTheRestOfTheNetworkAreDropped() {
+        // «сюжет» є в усіх постах про кіно, але так само часто — і в постах про книжки
+        List<String> movies = List.of("Сюжет фільму тримає до кінця.", "Сюжет фільму передбачуваний.",
+                "Режисер зняв фільм про війну.");
+        List<String> books = List.of("Сюжет роману заплутаний.", "Сюжет книжки слабкий.", "Автор роману пише гарно.");
+        List<String> all = new ArrayList<>(movies);
+        all.addAll(books);
+        List<String> words = CommunityKeywords.top(movies, CommunityKeywords.index(all), 5).stream()
+                .map(CommunityKeywords.Keyword::word).toList();
+        assertTrue(words.contains("фільму"));
+        assertFalse(words.contains("сюжет"));
+    }
+
+    @Test
+    void formsOfStopWordsAreIgnoredToo() {
+        assertTrue(CommunityKeywords.stemSet("В останньої хвилину знову").isEmpty());
+    }
+
+    @Test
     void emptyInputGivesNothing() {
         assertTrue(CommunityKeywords.top(List.of(), CommunityKeywords.index(TECH), 5).isEmpty());
     }

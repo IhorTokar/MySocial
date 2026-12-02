@@ -42,7 +42,21 @@ public final class CommunityKeywords {
             "таке", "такі", "щось", "хтось", "десь", "тепер", "зараз", "поки", "потім", "інші", "інших",
             "іншого", "інша", "інший", "своє", "мого", "моїх", "наче", "ніби", "хоча", "біля", "навколо",
             "майже", "трохи", "багато", "мало", "кілька", "декілька", "перший", "перша", "друге", "нові",
-            "новий", "нова", "нове", "нових", "день", "року", "тиждень", "думаю", "знаю", "здається");
+            "новий", "нова", "нове", "нових", "день", "року", "тиждень", "думаю", "знаю", "здається",
+            // слова часу й оцінки, що трапляються в постах на будь-яку тему
+            "знову", "останні", "останній", "стали", "стала", "хвилин", "хвилини", "встав", "місця", "місце",
+            "частіше", "рідше", "раджу", "тривала", "тривав", "вчора", "завтра");
+
+    /** Основи службових слів: «останні» відкидає й «останньої», «хвилин» — «хвилину». */
+    private static final Set<String> STOP_STEMS = STOP_WORDS.stream()
+            .map(w -> w.length() > STEM ? w.substring(0, STEM) : w)
+            .collect(java.util.stream.Collectors.toSet());
+
+    /**
+     * Слово має траплятися в постах спільноти щонайменше в стільки разів частіше, ніж у постах решти мережі —
+     * так відсіюються слова, якими пишуть про що завгодно, навіть якщо в цій спільноті їх багато.
+     */
+    static final double MIN_LIFT = 3.0;
 
     private CommunityKeywords() {
     }
@@ -91,6 +105,12 @@ public final class CommunityKeywords {
                 continue;
             }
             int df = Math.max(e.getValue(), index.postsWithStem().getOrDefault(e.getKey(), 0));
+            int restPosts = index.posts() - groupPosts;
+            int restDf = df - e.getValue();
+            if (restPosts > 0 && restDf > 0
+                    && ((double) e.getValue() / groupPosts) / ((double) restDf / restPosts) < MIN_LIFT) {
+                continue;   // у решті мережі слово майже так само часте — воно не описує спільноту
+            }
             double idf = Math.log((double) index.posts() / df);
             double score = (double) e.getValue() / groupPosts * idf;
             if (score > 0) {
@@ -114,6 +134,9 @@ public final class CommunityKeywords {
                 continue;
             }
             String stem = word.length() > STEM ? word.substring(0, STEM) : word;
+            if (STOP_STEMS.contains(stem)) {
+                continue;
+            }
             result.computeIfAbsent(stem, k -> new HashMap<>()).merge(word, 1, Integer::sum);
         }
         return result;
