@@ -83,7 +83,9 @@ public class MyFeedInsightsService {
                 }
             });
         }
-        result.put("community", communityBlock(userId, myCommunity, members));
+        // сам у своїй «спільноті» (ні з ким не пов'язаний підписками) — частка «своїх» постів нічого не означає
+        boolean alone = myCommunity != null && members.size() <= 1;
+        result.put("community", alone ? Map.of("alone", true) : communityBlock(userId, myCommunity, members));
 
         // 2. Стрічка «Для вас» зараз
         List<RecommendationService.FeedItem> feed = recommendationService.feedItems(userId, FEED_SIZE);
@@ -116,7 +118,9 @@ public class MyFeedInsightsService {
                 }
                 reasons.merge(item.reason(), 1, Integer::sum);
             }
-            if (myCommunity != null) {
+            if (alone) {
+                feedBlock.put("communityAlone", true);
+            } else if (myCommunity != null) {
                 ownShare = own / (double) feed.size();
                 randomShare = randomOwnShare(userId, members);
                 feedBlock.put("ownCommunityShare", MyFeedInsights.round(ownShare));
@@ -162,7 +166,7 @@ public class MyFeedInsightsService {
         MyFeedInsights.TagShare top = tagShares.isEmpty() ? null : tagShares.get(0);
         result.put("hints", MyFeedInsights.hints(ownShare, randomShare, outsideShare,
                 top == null ? null : top.mine(), top == null ? null : top.tag(), top == null ? null : top.network(),
-                likeCount, interests.size()));
+                likeCount, interests.size(), alone));
         return result;
     }
 

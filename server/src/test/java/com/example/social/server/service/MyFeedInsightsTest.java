@@ -32,6 +32,20 @@ class MyFeedInsightsTest {
     }
 
     @Test
+    void aloneUserGetsAnExplanationInsteadOfZeroPercent() {
+        List<String> hints = MyFeedInsights.hints(0.0, 0.0, 0.0, null, null, null, 0, 3, true);
+        assertTrue(hints.contains(MyFeedInsights.ALONE));
+        assertTrue(hints.stream().noneMatch(h -> h.contains("різноманітна")));
+    }
+
+    @Test
+    void communityWithoutPostsIsNotCalledDiverse() {
+        List<String> hints = MyFeedInsights.hints(0.0, 0.0, 0.0, null, null, null, 5, 0);
+        assertTrue(hints.stream().noneMatch(h -> h.contains("різноманітна")));
+        assertTrue(hints.stream().anyMatch(h -> h.contains("поки нічого не публікували")));
+    }
+
+    @Test
     void hintsSpeakPlainly() {
         List<String> bubble = MyFeedInsights.hints(0.95, 0.12, 0.0, 0.7, "спорт", 0.1, 30, 0);
         assertTrue(bubble.get(0).contains("95%") && bubble.get(0).contains("12%"));

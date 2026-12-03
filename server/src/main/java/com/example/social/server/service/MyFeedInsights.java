@@ -73,6 +73,17 @@ public final class MyFeedInsights {
     public static List<String> hints(Double ownShare, Double randomShare, double outsideShare,
                                      Double topTagShare, String topTag, Double topTagNetworkShare,
                                      int likes, int interests) {
+        return hints(ownShare, randomShare, outsideShare, topTagShare, topTag, topTagNetworkShare,
+                likes, interests, false);
+    }
+
+    /**
+     * @param alone користувач сам у своїй «спільноті» (ні з ким не пов'язаний підписками):
+     *              частка постів «зі своєї спільноти» тоді завжди 0% і нічого не означає
+     */
+    public static List<String> hints(Double ownShare, Double randomShare, double outsideShare,
+                                     Double topTagShare, String topTag, Double topTagNetworkShare,
+                                     int likes, int interests, boolean alone) {
         List<String> hints = new ArrayList<>();
         if (likes == 0 && interests == 0) {
             hints.add("Ви ще нічого не вподобали і не обрали теми, тож стрічка поки складається з популярних "
@@ -80,7 +91,11 @@ public final class MyFeedInsights {
         } else if (likes == 0) {
             hints.add("Поки у вас немає вподобань, стрічка підбирає пости за обраними темами.");
         }
-        if (ownShare != null && randomShare != null) {
+        if (alone) {
+            hints.add(ALONE);
+        } else if (ownShare != null && randomShare != null && randomShare <= 0) {
+            hints.add("Люди з вашої спільноти поки нічого не публікували, тож порівнювати стрічку з нею ще рано.");
+        } else if (ownShare != null && randomShare != null) {
             String own = percent(ownShare);
             // порівнюємо з випадковою стрічкою: для маленької спільноти й 20% — це вже набагато більше, ніж навмання
             double times = randomShare > 0 ? ownShare / randomShare : Double.POSITIVE_INFINITY;
@@ -104,6 +119,10 @@ public final class MyFeedInsights {
         }
         return hints;
     }
+
+    /** Підказка для того, хто ще не входить до жодної спільноти. */
+    public static final String ALONE = "Ви поки не входите до жодної спільноти — вона з'явиться, коли ви "
+            + "підпишетеся на кількох людей. Тому частку постів «зі своєї спільноти» зараз порахувати не можна.";
 
     /** 20%, а для малих часток — з десятими (0.3%), щоб не показувати «0%» там, де щось є. */
     static String percent(double share) {

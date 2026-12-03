@@ -23,6 +23,8 @@
     <HBox spacing="8.0" alignment="CENTER_LEFT">
         <ComboBox fx:id="algorithmCombo" prefWidth="120.0" />
         <CheckBox fx:id="labelsCheck" text="Імена" />
+        <CheckBox fx:id="bridgesCheck" text="Підписки між спільнотами" />
+        <CheckBox fx:id="overviewCheck" text="Лише спільноти" />
         <TextField fx:id="findField" promptText="Знайти: ID або ім'я" prefColumnCount="14"
                    onAction="#handleFind" styleClass="text-field" />
         <Region HBox.hgrow="ALWAYS" />
@@ -42,7 +44,7 @@
 
     <HBox spacing="8.0" alignment="CENTER_LEFT">
         <Label fx:id="statusLabel" styleClass="secondary-label" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
-        <Button text="Синхронізувати з БД" onAction="#handleSync" styleClass="button, button-secondary" />
-        <Button text="Перерахувати спільноти" onAction="#handleDetect" styleClass="button, button-secondary" />
+        <Button text="Синхронізувати з БД" onAction="#handleSync" styleClass="button, button-secondary" minWidth="-Infinity" />
+        <Button text="Перерахувати спільноти" onAction="#handleDetect" styleClass="button, button-secondary" minWidth="-Infinity" />
     </HBox>
 </VBox>

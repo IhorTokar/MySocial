@@ -114,6 +114,9 @@ public class AnalyticsController {
                 card.getChildren().add(secondary(String.format(Locale.ROOT,
                         "Порівняно з випадковою стрічкою — ×%.0f.", own / random)));
             }
+        } else if (feed.path("communityAlone").asBoolean()) {
+            card.getChildren().add(secondary("Ви поки не входите до жодної спільноти, тож частку постів «зі своєї "
+                    + "спільноти» порахувати не можна: вона з'явиться, коли ви підпишетеся на кількох людей."));
         } else {
             card.getChildren().add(secondary("Вашу спільноту ще не визначено (адміністратор перераховує спільноти "
                     + "в адмін-панелі), тож частку постів зі своєї спільноти порахувати не можна."));
@@ -143,8 +146,14 @@ public class AnalyticsController {
             card.getChildren().add(secondary("Спільноту ще не визначено або ви поки ні на кого не підписані."));
             return card;
         }
+        if (c.path("alone").asBoolean()) {
+            card.getChildren().add(secondary("Ви поки не входите до жодної спільноти: Louvain об'єднує людей, "
+                    + "пов'язаних підписками, а у вас їх ще немає. Підпишіться на кількох людей — після наступного "
+                    + "перерахунку спільнот тут з'явиться ваша, її теми й показник ехо-камери."));
+            return card;
+        }
         card.getChildren().add(new Label("Спільнота #" + c.path("community").asLong() + " · "
-                + c.path("members").asInt() + " учасників"));
+                + members(c.path("members").asInt())));
         if (c.path("topTags").size() > 0) {
             card.getChildren().add(secondary("Головні теми: " + join(c.path("topTags"), "#")));
         }
@@ -334,6 +343,14 @@ public class AnalyticsController {
         int mod100 = n % 100;
         String word = mod10 == 1 && mod100 != 11 ? "пост"
                 : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "пости" : "постів";
+        return n + " " + word;
+    }
+
+    private static String members(int n) {
+        int mod10 = n % 10;
+        int mod100 = n % 100;
+        String word = mod10 == 1 && mod100 != 11 ? "учасник"
+                : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "учасники" : "учасників";
         return n + " " + word;
     }
 

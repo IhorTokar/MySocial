@@ -36,7 +36,11 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.function.LongConsumer;
 
-/** Вкладка «Граф»: граф підписок, розфарбований за спільнотами Louvain або Leiden. */
+/**
+ * Вкладка «Граф»: граф підписок, розфарбований за спільнотами Louvain або Leiden.
+ * Кожна спільнота лежить окремим «острівцем»; підписки між спільнотами можна сховати,
+ * а режим «Лише спільноти» показує загальну картину — кружок на спільноту.
+ */
 public class AdminGraphController {
 
     private static final int LAYOUT_ITERATIONS = 400;
@@ -51,6 +55,8 @@ public class AdminGraphController {
 
     @FXML private ComboBox<String> algorithmCombo;
     @FXML private CheckBox labelsCheck;
+    @FXML private CheckBox bridgesCheck;
+    @FXML private CheckBox overviewCheck;
     @FXML private TextField findField;
     @FXML private FlowPane legendPane;
     @FXML private StackPane graphHolder;
@@ -66,6 +72,8 @@ public class AdminGraphController {
     private int[] groups = new int[0];
     private GraphDataDto.Node selectedNode;
     private LongConsumer onOpenUser = id -> { };
+    /** Фішки легенди за номером спільноти — щоб клік по кружку підсвічував і фішку. */
+    private final Map<Long, HBox> chips = new HashMap<>();
     private boolean loaded;
 
     @FXML
@@ -77,9 +85,25 @@ public class AdminGraphController {
         algorithmCombo.valueProperty().addListener((obs, old, value) -> reload());
 
         labelsCheck.selectedProperty().addListener((obs, old, value) -> graphView.setShowLabels(value));
+        bridgesCheck.setSelected(true);
+        bridgesCheck.selectedProperty().addListener((obs, old, value) -> graphView.setShowBridges(value));
+        overviewCheck.selectedProperty().addListener((obs, old, value) -> {
+            graphView.setCommunityView(value);
+            labelsCheck.setDisable(value);
+            bridgesCheck.setDisable(value);
+            if (graph != null) {
+                showSummary();
+            }
+        });
 
         graphView.setOnNodeSelected(this::showNodeInfo);
         graphView.setOnNodeOpened(node -> onOpenUser.accept(node.userId()));
+        graphView.setOnCommunityClicked(community -> {
+            HBox chip = chips.get(community);
+            if (chip != null) {
+                toggleHighlight(chip, community);
+            }
+        });
     }
 
     /** «Керувати користувачем» і подвійний клік по вузлу відкривають вкладку «Користувачі». */
@@ -114,10 +138,11 @@ public class AdminGraphController {
             return;
         }
         long seed = new Random().nextLong();
+        double aspect = canvasAspect();
         statusLabel.setText("Розкладка...");
         Async.run(() -> {
             double[][] positions = ForceLayout.compute(
-                    graph.nodes().size(), edgeIndexes, groups, LAYOUT_ITERATIONS, seed);
+                    graph.nodes().size(), edgeIndexes, groups, LAYOUT_ITERATIONS, seed, aspect);
             Platform.runLater(() -> {
                 graphView.setPositions(positions);
                 showSummary();
@@ -136,6 +161,7 @@ public class AdminGraphController {
                         || n.username().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))
                 .findFirst();
         if (match.isPresent()) {
+            overviewCheck.setSelected(false);   // окремих користувачів видно лише в повному графі
             graphView.selectUser(match.get().userId());
         } else {
             statusLabel.setText("У графі немає «" + query + "» — можливо, потрібна синхронізація");
@@ -190,6 +216,7 @@ public class AdminGraphController {
 
     private void reload() {
         boolean leiden = isLeiden();
+        double aspect = canvasAspect();
         statusLabel.setText("Завантаження графа...");
         infoBox.setVisible(false);
         infoBox.setManaged(false);
@@ -233,7 +260,7 @@ public class AdminGraphController {
             }
 
             double[][] positions = ForceLayout.compute(
-                    data.nodes().size(), edges, nodeGroups, LAYOUT_ITERATIONS, DEFAULT_SEED);
+                    data.nodes().size(), edges, nodeGroups, LAYOUT_ITERATIONS, DEFAULT_SEED, aspect);
 
             // Ехо-показники — для легенди; якщо аналіз недоступний, граф показується без них
             List<CommunityInfo> analysis;
@@ -275,6 +302,8 @@ public class AdminGraphController {
         }
 
         legendPane.getChildren().clear();
+        chips.clear();
+        Map<Long, String> labels = new HashMap<>();
         int others = 0;
         for (Map.Entry<Long, Integer> entry : rank.entrySet()) {
             long community = entry.getKey();
@@ -288,10 +317,13 @@ public class AdminGraphController {
             HBox chip = legendChip(PALETTE[entry.getValue()], text);
             chip.setOnMouseClicked(e -> toggleHighlight(chip, community));
             legendPane.getChildren().add(chip);
+            chips.put(community, chip);
+            labels.put(community, "#" + community + " · " + size + " уч.");
         }
         if (others > 0) {
             legendPane.getChildren().add(legendChip(OTHER, "інші / без спільноти · " + others));
         }
+        graphView.setCommunityLabels(labels);
     }
 
     private HBox legendChip(Color color, String text) {
@@ -329,9 +361,22 @@ public class AdminGraphController {
     private void showSummary() {
         long communities = graph.nodes().stream().map(GraphDataDto.Node::community)
                 .filter(c -> c != null).distinct().count();
+        String hint = overviewCheck.isSelected()
+                ? " · лінії — два найсильніші зв'язки кожної спільноти, число — підписки між ними;"
+                + " наведіть на кружок — усі його зв'язки"
+                : " · колесо — масштаб, перетягування — зсув, подвійний клік — профіль";
         statusLabel.setText("Вузлів: " + graph.nodes().size() + " · ребер: " + graph.edges().size()
-                + " · спільнот: " + communities + " (" + algorithmCombo.getValue() + ")"
-                + " · колесо миші — масштаб, перетягування — зсув, подвійний клік — відкрити користувача");
+                + " · спільнот: " + communities + " (" + algorithmCombo.getValue() + ")" + hint);
+    }
+
+    /**
+     * Ширина полотна, поділена на висоту: розкладка витягується під неї. Поки вкладку ще
+     * не показано (розміри нульові), береться типове широке вікно.
+     */
+    private double canvasAspect() {
+        double w = graphHolder.getWidth();
+        double h = graphHolder.getHeight();
+        return w > 0 && h > 0 ? w / h : 2.0;
     }
 
     private boolean isLeiden() {

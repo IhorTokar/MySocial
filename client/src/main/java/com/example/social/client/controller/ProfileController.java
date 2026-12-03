@@ -452,8 +452,8 @@ public class ProfileController {
                     var info = result.info();
                     String tags = info.topTags().isEmpty() ? "—" : String.join(", ", info.topTags());
                     communityInfoLabel.setText(String.format(
-                            "Спільнота з %d учасників · теми: %s · показник однорідності: %.0f%%",
-                            info.memberCount(), tags, info.echoChamberScore() * 100));
+                            "Спільнота з %s · теми: %s · показник однорідності: %.0f%%",
+                            fromMembers(info.memberCount()), tags, info.echoChamberScore() * 100));
                     showCommunityHistory(history);
                     communityCard.setVisible(true);
                     communityCard.setManaged(true);
@@ -462,6 +462,11 @@ public class ProfileController {
                 // картка просто не показується, якщо дані недоступні
             }
         });
+    }
+
+    /** «з 1 учасника», «з 21 учасника», «з 5 учасників». */
+    private static String fromMembers(long n) {
+        return n + (n % 10 == 1 && n % 100 != 11 ? " учасника" : " учасників");
     }
 
     /**
@@ -481,7 +486,7 @@ public class ProfileController {
             for (UserEchoPointDto p : history) {
                 String x = EchoChart.timeLabel(p.createdAt(), p.snapshotId(), usedLabels);
                 community.getData().add(EchoChart.point(x, p.echoChamberScore(), String.format(
-                        "Спільнота з %d учасників: %.0f%%", p.memberCount(), p.echoChamberScore() * 100)));
+                        "Спільнота з %s: %.0f%%", fromMembers(p.memberCount()), p.echoChamberScore() * 100)));
                 network.getData().add(EchoChart.point(x, p.networkEchoScore(), String.format(
                         "Середнє по мережі: %.0f%%", p.networkEchoScore() * 100)));
             }
