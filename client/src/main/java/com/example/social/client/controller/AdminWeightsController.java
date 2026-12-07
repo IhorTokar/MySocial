@@ -245,9 +245,6 @@ public class AdminWeightsController {
         return sum;
     }
 
-    // ===== Асинхронні запити =====
-
-    @FunctionalInterface
     // ===== Нейромережа ранжування =====
 
     /** Стан нейромережі; null, якщо сервер його не віддав (тоді блок просто показує помилку). */
@@ -291,6 +288,9 @@ public class AdminWeightsController {
         });
     }
 
+    // ===== Асинхронні запити =====
+
+    @FunctionalInterface
     private interface ApiCall {
         void run() throws Exception;
     }

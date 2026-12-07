@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py ranker.py .
+COPY main.py ranker.py ./
 
 EXPOSE 8000
 
