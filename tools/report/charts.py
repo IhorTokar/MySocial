@@ -22,10 +22,10 @@
                               community_diversification.png
                               (чи тримає стрічка людей у своїх спільнотах і що дає розбавлення)
   ndcg.json ("dilution")    → ndcg_dilution.png (ціна розбавлення в точності рекомендацій)
-  text-vectors.json         → text_vectors.png (чи найближчі за вектором пости — на ту саму тему)
+  text-vectors.json         → text_vectors.png (чи найближчі за вектором пости – на ту саму тему)
 
 Оформлення під друк на A4: білий фон, сіра рамка (щоб графік не зливався з папером),
-ширина 16 см, 200 dpi; крім кольору, серії розрізняються маркерами й типом лінії —
+ширина 16 см, 200 dpi; крім кольору, серії розрізняються маркерами й типом лінії –
 читаються й на чорно-білому друці.
 """
 
@@ -43,7 +43,7 @@ from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 # Перевірена категоріальна палітра (порядок фіксований, кольори не циклічні)
 BLUE, ORANGE, AQUA, YELLOW = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
-SERIES = [BLUE, ORANGE, AQUA, YELLOW]
+SERIES = [BLUE, ORANGE, AQUA, YELLOW, "#7b5cc4"]
 MARKERS = ["o", "s", "^", "D"]
 LINESTYLES = ["-", "--", "-.", ":"]
 INK, INK_2, GRID, FRAME, MUTED = "#0b0b0b", "#52514e", "#e4e4e0", "#8A96A3", "#b5b4ae"
@@ -133,7 +133,7 @@ def mmr_charts(data, out):
     ax.invert_xaxis()   # зліва λ = 1 (чиста релевантність), праворуч — більше різноманіття
     ax.set_xticks(lambdas)
     ax.set_ylim(0, 1.05)
-    ax.set_xlabel("сила розведення λ (1 — без розведення)")
+    ax.set_xlabel("сила розведення λ (1 – без розведення)")
     ax.set_ylabel("значення метрики")
     ax.set_title("Розведення схожих постів: релевантність і різноманітність")
     # посередині графіка порожньо, а внизу легенда лягала б на лінію різноманітності
@@ -153,7 +153,7 @@ def mmr_charts(data, out):
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
     # запас зверху під легенду, інакше вона накриває найвищі стовпчики
     ax.set_ylim(0, max(max(r["distinctTags"], r["distinctAuthors"]) for r in rows) * 1.3)
-    ax.set_xlabel("сила розведення λ (1 — без розведення)")
+    ax.set_xlabel("сила розведення λ (1 – без розведення)")
     ax.set_ylabel("кількість у стрічці")
     ax.set_title("Розведення схожих постів: різні теми й автори в перших 10")
     ax.legend(loc="upper left", ncols=2)
@@ -174,7 +174,11 @@ METHOD_NAMES = {
     "tuned": "Підібрані ваги",
     "expertDefault": "Експертні ваги",
     "candidate": "Кандидат",
+    "neural": "Нейромережа (ListNet)",
 }
+# назви ознак нейромережі (у тому ж порядку, що й у nlp-service/ranker.py)
+FEATURE_NAMES = {"popularity": "популярність", "itemCf": "схожі вподобання", "graphSim": "близькість у графі",
+                 "semantic": "схожість тексту", "recency": "свіжість", "followed": "підписка на автора"}
 # у родовому відмінку — для підписів «без …» на графіку внеску ознак
 COMPONENT_NAMES = {"popularity": "популярності", "itemCf": "схожих вподобань", "graphSim": "близькості у графі",
                    "semantic": "схожості тексту", "recency": "свіжості"}
@@ -228,10 +232,10 @@ def ndcg_charts(report, out):
             ax.set_xlim(-lim, lim)
             ax.set_xlabel(f"зміна NDCG@{k} порівняно зі стрічкою з усіма ознаками ({base:.3f})")
             ax.set_title("Внесок кожної ознаки: стрічка без неї")
-            save(fig, out, "ndcg_ablation.png", "Від'ємне значення — без цієї ознаки стрічка гіршає.")
+            save(fig, out, "ndcg_ablation.png", "Від'ємне значення – без цієї ознаки стрічка гіршає.")
 
     # 3. Усі метрики для ключових методів
-    keys = [n for n in ("random", "popularityOnly", "default", "tuned") if n in by_name]
+    keys = [n for n in ("random", "popularityOnly", "default", "tuned", "neural") if n in by_name]
     metrics = [("precision", "Точність"), ("recall", "Повнота"), ("hitRate", "Частка влучань"),
                ("ndcg", "NDCG"), ("mrr", "Перше влучання\n(MRR)")]
     fig, ax = new_figure(3.2)
@@ -240,14 +244,35 @@ def ndcg_charts(report, out):
         vals = [by_name[name]["validation"][key] for key, _ in metrics]
         pos = [x + (i - (len(keys) - 1) / 2) * width for x in range(len(metrics))]
         ax.bar(pos, vals, width * 0.92, color=SERIES[i], label=METHOD_NAMES.get(name, name),
-               hatch=[None, "///", "...", "xx"][i], edgecolor="white", linewidth=0.6)
+               hatch=[None, "///", "...", "xx", "\\\\"][i], edgecolor="white", linewidth=0.6)
     ax.set_xticks(range(len(metrics)), [t for _, t in metrics])
-    ax.set_xlabel(f"усі показники — для перших {k} постів стрічки")
+    ax.set_xlabel(f"усі показники – для перших {k} постів стрічки")
     ax.set_ylim(0, 1)
     ax.set_ylabel("значення на перевірці")
     ax.set_title("Метрики ранжування для ключових методів")
     ax.legend(loc="upper left", ncols=2)
     save(fig, out, "ndcg_metrics.png")
+
+    # 4. Нейромережа: які ознаки для неї найважливіші
+    neural = report.get("neuralRanker") or {}
+    importance = neural.get("featureImportance") or {}
+    if neural.get("available") and importance:
+        rows = sorted(importance.items(), key=lambda kv: kv[1])
+        fig, ax = new_figure(0.45 * len(rows) + 1.2)
+        vals = [v for _, v in rows]
+        bars = ax.barh(range(len(rows)), vals, color=[BLUE if v >= 0 else ORANGE for v in vals], height=0.55)
+        ax.bar_label(bars, labels=[f"{v:+.3f}" for v in vals], fontsize=7, color=INK, padding=2)
+        ax.set_yticks(range(len(rows)), [FEATURE_NAMES.get(n, n) for n, _ in rows])
+        ax.axvline(0, color=INK_2, linewidth=0.8)
+        ax.grid(axis="y", visible=False)
+        lim = max(abs(v) for v in vals) * 1.35 or 0.01
+        ax.set_xlim(min(0, -lim * 0.15), lim)
+        ax.set_xlabel(f"падіння NDCG@{k}, якщо перемішати ознаку (базове {neural.get('validationNdcg', 0):.3f})")
+        ax.set_title("Важливість ознак для нейромережі ранжування")
+        t = neural.get("training", {})
+        save(fig, out, "ndcg_neural_importance.png",
+             f"Мережа {t.get('architecture', '')}, {t.get('parameters', '?')} параметрів, "
+             f"навчена за {t.get('bestEpoch', '?')} епох.")
 
 
 # ===== Ехо-камери =====
@@ -287,7 +312,7 @@ def parse_time(value):
 
 def snapshot_ticks(items, max_labels=12, community=None):
     """
-    Підписи осі знімків: номер (і дата, коли змінюється) — не під кожним знімком, а під кожним k-м,
+    Підписи осі знімків: номер (і дата, коли змінюється) – не під кожним знімком, а під кожним k-м,
     щоб при 20+ знімках підписи не злипались. Перший, останній і знімки, де змінилась спільнота
     (якщо передано community), підписуються завжди. Повертає (позиції з одиниці, підписи).
     """
@@ -401,8 +426,8 @@ def echo_scenario_chart(steps, out):
 def trajectory_chart(data, out, name="trajectory.png"):
     """
     Траєкторія одного користувача по знімках.
-    Якщо в даних є "steps" (trajectory-scenario.json) — під точками кроки сценарію,
-    інакше — номер знімка, дата й номер спільноти.
+    Якщо в даних є "steps" (trajectory-scenario.json) – під точками кроки сценарію,
+    інакше – номер знімка, дата й номер спільноти.
     """
     points = sorted(data.get("points") or [], key=lambda p: p["createdAt"])
     if not points:
@@ -444,7 +469,7 @@ def trajectory_chart(data, out, name="trajectory.png"):
             ax.set_xlabel("тиждень симуляції (розмір спільноти користувача)")
             ax.set_title(f"Траєкторія користувача з роллю «{data['role']}»")
         else:
-            ax.set_xlabel("крок сценарію (після кожного — знімок мережі)")
+            ax.set_xlabel("крок сценарію (після кожного – знімок мережі)")
             ax.set_title(f"Траєкторія учасника групи A ({who}) у сценарії")
     else:
         # номер знімка під кожною точкою, дата — лише коли змінюється;
@@ -452,7 +477,7 @@ def trajectory_chart(data, out, name="trajectory.png"):
         # (якщо дві дати поруч — друга опускається на рядок нижче)
         positions, labels = snapshot_ticks(points, community=lambda p: p["community"])
         ax.set_xticks(positions, labels, fontsize=7)
-        ax.set_xlabel("знімок (номер, дата, спільнота — коли змінюються; підписано кожен k-й)")
+        ax.set_xlabel("знімок (номер, дата, спільнота – коли змінюються; підписано кожен k-й)")
         ax.set_title(f"Траєкторія користувача #{data['userId']} в ехо-камерах")
     ax.set_xlim(0.5, len(xs) + 0.5)
     ax.set_ylim(0, 1.05)
@@ -526,10 +551,10 @@ def evolution_charts(data, out):
     p = data.get("params", {})
     net = p.get("network", {})
     base_note = (f"Симуляція: {net.get('users', '?')} користувачів, база {net.get('days', '?')} дн. + "
-                 f"{p.get('epochs', '?')} тижнів; у дужках — кількість користувачів з роллю.")
+                 f"{p.get('epochs', '?')} тижнів; у дужках – кількість користувачів з роллю.")
     evolution_lines(data, out, "personalHomogeneity",
                     "Особиста тематична однорідність за ролями",
-                    "однорідність тем (0 — різні, 1 — одна)", "evolution_personal.png", base_note)
+                    "однорідність тем (0 – різні, 1 – одна)", "evolution_personal.png", base_note)
 
     outcome_parts = []
     for role, label in (("drifter", "затягування {} у цільовій"),
@@ -614,7 +639,7 @@ def community_experiment_chart(report, out):
     note = (f"{cfg.get('users', '?')} користувачів, {cfg.get('communities', '?')} спільнот, "
             f"{cfg.get('repeats', '?')} повтори на точку; середнє ± розкид.")
     if disconnected:
-        note += " Louvain інколи дає розірвані спільноти, Leiden — ні."
+        note += " Louvain інколи дає розірвані спільноти, Leiden – ні."
     save(fig, out, "community_experiment.png", note)
 
 
@@ -670,7 +695,7 @@ def community_structure_chart(report, out):
     # легенда — під віссю, щоб не лягала на стовпчики й заголовок
     ax.legend(loc="upper right", bbox_to_anchor=(1.0, -0.07), fontsize=8, ncols=2)
     save(fig, out, "community_structure.png",
-         f"Щільність — частка можливих підписок усередині; відкритість — частка зв'язків назовні; "
+         f"Щільність – частка можливих підписок усередині; відкритість – частка зв'язків назовні; "
          f"якість поділу {report['modularity']:.3f}.")
 
 
@@ -707,9 +732,9 @@ def community_matrix_chart(report, out):
     ax.grid(False)
     ax.set_title("Підписки між спільнотами, % від підписок рядка")
     fig.colorbar(image, ax=ax, fraction=0.04, pad=0.02).ax.tick_params(labelsize=7)
-    note = "Діагональ — підписки всередині своєї спільноти."
+    note = "Діагональ – підписки всередині своєї спільноти."
     if len(keep) < len(m["labels"]):
-        note = "Діагональ — підписки всередині своєї спільноти; дрібні спільноти не показано."
+        note = "Діагональ – підписки всередині своєї спільноти; дрібні спільноти не показано."
     save(fig, out, "community_matrix.png", note)
 
 
@@ -755,9 +780,9 @@ def community_exposure_charts(report, out):
     ax.set_xlim(0, 1.0)
     ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
     ax.grid(axis="y", visible=False)
-    ax.set_xlabel("частка постів зі своєї спільноти (×N — порівняно з випадковою)")
+    ax.set_xlabel("частка постів зі своєї спільноти (×N – порівняно з випадковою)")
     ax.set_title("Чи замикає стрічка людей у своїх спільнотах")
-    save(fig, out, "community_exposure.png", note + " Помаранчевий — ваги стрічки.")
+    save(fig, out, "community_exposure.png", note + " Помаранчевий – ваги стрічки.")
 
     # 2. MMR: частка своєї спільноти, різноманітність спільнот і змісту залежно від λ
     mmr = sorted((r for r in rows if r["key"] == "current" or r["key"].startswith("current_mmr_")),
@@ -778,7 +803,7 @@ def community_exposure_charts(report, out):
     ax.invert_xaxis()
     ax.set_xticks(lambdas)
     ax.set_ylim(0, 1.05)
-    ax.set_xlabel("сила розведення λ (1 — без розведення)")
+    ax.set_xlabel("сила розведення λ (1 – без розведення)")
     ax.set_ylabel("значення")
     ax.set_title("Розведення схожих постів (MMR) і спільноти у стрічці")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncols=3, fontsize=8)
@@ -808,7 +833,7 @@ def community_exposure_charts(report, out):
     ax.set_xticks(shares, [f"{s:g}" for s in shares])
     ax.set_xlim(shares[0] - 0.02, shares[-1] + 0.13)   # місце під підписи кінців ліній
     ax.set_ylim(0, 1.05)
-    ax.set_xlabel("частка постів інших спільнот, яку гарантує стрічка (0 — без розбавлення)")
+    ax.set_xlabel("частка постів інших спільнот, яку гарантує стрічка (0 – без розбавлення)")
     ax.set_ylabel("значення")
     ax.set_title("Розбавлення стрічки постами інших спільнот")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncols=2, fontsize=8)
@@ -850,17 +875,17 @@ def ndcg_dilution_chart(report, out):
     bottom.yaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
     bottom.set_ylabel(f"своя спільнота\nсеред перших {k}")
     bottom.set_xticks(shares, [f"{v:g}" for v in shares])
-    bottom.set_xlabel("частка постів інших спільнот, яку гарантує стрічка (0 — без розбавлення)")
+    bottom.set_xlabel("частка постів інших спільнот, яку гарантує стрічка (0 – без розбавлення)")
     base = rows[0]["validation"]["ndcg"]
     worst = rows[-1]["validation"]["ndcg"]
     change = (worst - base) / base * 100 if base else 0
     save(fig, out, "ndcg_dilution.png",
-         f"Поточні ваги; спільнота автора — закладена тема генератора. За частки {shares[-1]:g} "
+         f"Поточні ваги; спільнота автора – закладена тема генератора. За частки {shares[-1]:g} "
          f"NDCG на перевірці змінюється на {change:+.0f}%.")
 
 
 def text_vectors_chart(report, out):
-    """Чи найближчі за вектором пости — на ту саму тему: точність@k проти випадкових постів, за тегами."""
+    """Чи найближчі за вектором пости – на ту саму тему: точність@k проти випадкових постів, за тегами."""
     tags = [t for t in report.get("byTag", []) if t["posts"] >= 5][:10]
     if not tags:
         return
@@ -882,11 +907,11 @@ def text_vectors_chart(report, out):
     ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("частка постів зі спільним тегом")
-    ax.set_title("Вектори текстів: чи близькі пости — на ту саму тему")
+    ax.set_title("Вектори текстів: чи близькі пости – на ту саму тему")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncols=2, fontsize=8)
     save(fig, out, "text_vectors.png",
          f"{report['samples']} випадкових постів з {report['population']}; у {report['lift']:.1f} раза краще "
-         f"за випадкові; того самого автора серед сусідів — {report['sameAuthorShare'] * 100:.0f}%.")
+         f"за випадкові; того самого автора серед сусідів – {report['sameAuthorShare'] * 100:.0f}%.")
 
 
 def main():

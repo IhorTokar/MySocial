@@ -96,6 +96,7 @@ public class RecommendationService {
     private final RecommendationWeightsService weightsService;
     private final CommunityGraph communityGraph;
     private final UserInterestRepository interestRepository;
+    private final NeuralRankerService neuralRanker;
     /** λ для MMR: 1 — без перестановки (чиста релевантність), менше — різноманітніша стрічка. */
     /** Ваги, з якими зараз працює стрічка (з БД, а якщо там порожньо — з application.yml). */
     public Weights currentWeights() {
@@ -112,7 +113,8 @@ public class RecommendationService {
                                  PostService postService,
                                  RecommendationWeightsService weightsService,
                                  CommunityGraph communityGraph,
-                                 UserInterestRepository interestRepository) {
+                                 UserInterestRepository interestRepository,
+                                 NeuralRankerService neuralRanker) {
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
         this.commentRepository = commentRepository;
@@ -124,6 +126,7 @@ public class RecommendationService {
         this.weightsService = weightsService;
         this.communityGraph = communityGraph;
         this.interestRepository = interestRepository;
+        this.neuralRanker = neuralRanker;
     }
 
 
@@ -265,14 +268,33 @@ public class RecommendationService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Оцінки нейромережі ранжування, якщо адміністратор увімкнув її для стрічки.
+     * null — нейромережу вимкнено, модель не навчена або сервіс недоступний: тоді працює формула.
+     * Причини показу й далі пояснюються внесками складових формули, бо мережа отримує ті самі ознаки.
+     */
+    private double[] neuralScores(List<CandidateScores> list) {
+        if (!neuralRanker.isFeedEnabled() || list.isEmpty()) {
+            return null;
+        }
+        List<double[]> rows = new ArrayList<>(list.size());
+        for (CandidateScores c : list) {
+            rows.add(NeuralRankerService.features(
+                    new double[]{c.popularity(), c.itemCf(), c.graphSim(), c.semantic(), c.recency()}, c.followed()));
+        }
+        return neuralRanker.score(rows);
+    }
+
     /** Усі кандидати, відсортовані за гібридною оцінкою (3.1) — від найрелевантнішого. */
     private List<ScoredPost> rankByRelevance(Long currentUserId) {
         Weights weights = weightsService.current();    // один знімок ваг на весь запит
         List<ScoredPost> scored = new ArrayList<>();
 
         Candidates candidates = candidates(currentUserId, null, true);
-        for (CandidateScores c : candidates.scores()) {
-            double totalScore = c.total(weights);
+        double[] neural = neuralScores(candidates.scores());   // null — стрічку впорядковує формула
+        for (int n = 0; n < candidates.scores().size(); n++) {
+            CandidateScores c = candidates.scores().get(n);
+            double totalScore = neural != null ? neural[n] : c.total(weights);
             double followedBonus = c.followed() ? weights.followedBonus() : 0.0;
             double[] contributions = {
                     weights.popularity() * c.popularity(), weights.itemCf() * c.itemCf(),

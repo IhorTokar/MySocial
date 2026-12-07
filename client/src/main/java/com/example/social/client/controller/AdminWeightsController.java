@@ -12,6 +12,7 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
@@ -42,6 +43,8 @@ public class AdminWeightsController {
     @FXML private Label statusLabel;
     @FXML private TableView<RecommendationWeightsDto> historyTable;
     @FXML private Button restoreButton;
+    @FXML private Label neuralInfoLabel;
+    @FXML private CheckBox neuralCheck;
 
     private final AdminApiService api = new AdminApiService(new ApiClient());
 
@@ -67,6 +70,7 @@ public class AdminWeightsController {
                 "Частка стрічки з чужих спільнот Louvain: 0 — вимкнено, до 0.5; у суму не входить", 7, 0.5));
 
         setupHistoryTable();
+        neuralCheck.setOnAction(e -> toggleNeural());
         reload();
     }
 
@@ -146,7 +150,9 @@ public class AdminWeightsController {
         runAsync("Завантаження...", () -> {
             RecommendationWeightsDto current = api.getWeights();
             List<RecommendationWeightsDto> history = api.getWeightsHistory(HISTORY_LIMIT);
+            AdminApiService.NeuralRankerStatus neural = loadNeural();
             Platform.runLater(() -> {
+                showNeural(neural);
                 loaded = current;
                 fillEditor(current);
                 currentVersionLabel.setText(current.id() == null
@@ -242,6 +248,49 @@ public class AdminWeightsController {
     // ===== Асинхронні запити =====
 
     @FunctionalInterface
+    // ===== Нейромережа ранжування =====
+
+    /** Стан нейромережі; null, якщо сервер його не віддав (тоді блок просто показує помилку). */
+    private AdminApiService.NeuralRankerStatus loadNeural() {
+        try {
+            return api.getNeuralRanker();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void showNeural(AdminApiService.NeuralRankerStatus s) {
+        if (s == null || !s.available()) {
+            neuralInfoLabel.setText("NLP-сервіс недоступний — стрічку впорядковує формула.");
+        } else if (!s.trained()) {
+            neuralInfoLabel.setText("Модель ще не навчена: запустіть експеримент з вагами стрічки "
+                    + "(tools/report/demo.py --experiments).");
+        } else {
+            neuralInfoLabel.setText("Навчена " + AdminFormat.orDash(s.trainedAt() == null ? null : s.trainedAt().replace('T', ' ')) + " · " + s.architecture()
+                    + " · параметрів: " + s.parameters() + " · епох: " + s.epochs()
+                    + " (найкраща " + s.bestEpoch() + ") · прикладів: " + s.examples());
+        }
+        neuralCheck.setSelected(s != null && s.feedEnabled());
+        neuralCheck.setDisable(s == null || !s.trained());
+    }
+
+    private void toggleNeural() {
+        boolean enable = neuralCheck.isSelected();
+        runAsync(enable ? "Вмикаю нейромережу..." : "Повертаю формулу...", () -> {
+            try {
+                AdminApiService.NeuralRankerStatus s = api.setNeuralRanker(enable);
+                Platform.runLater(() -> {
+                    showNeural(s);
+                    showStatus(s.feedEnabled() ? "Стрічку тепер упорядковує нейромережа."
+                            : "Стрічку знову впорядковує формула.", false);
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> neuralCheck.setSelected(!enable));
+                throw e;
+            }
+        });
+    }
+
     private interface ApiCall {
         void run() throws Exception;
     }

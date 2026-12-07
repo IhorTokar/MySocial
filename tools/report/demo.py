@@ -345,6 +345,15 @@ class Demo:
         for m in report["methods"]:
             if not m["name"].startswith("default_without_"):
                 self.info(f"· {m['name']:<15} NDCG валідація = {m['validation']['ndcg']:.3f}")
+        neural = report.get("neuralRanker") or {}
+        if neural.get("available"):
+            t = neural["training"]
+            self.info(f"· нейромережа {t['architecture']}, {t['parameters']} параметрів, втрати {t['loss']}: "
+                      f"{t['epochs']} епох (найкраща {t['bestEpoch']}), прикладів {t['examples']}")
+            imp = ", ".join(f"{k} {v:+.3f}" for k, v in neural.get("featureImportance", {}).items())
+            self.info(f"· важливість ознак для нейромережі (падіння NDCG, якщо ознаку перемішати): {imp}")
+        else:
+            self.info("· нейромережа ранжування недоступна (перезберіть NLP-сервіс: docker compose up -d --build nlp)")
         for d in report.get("dilution", []):
             self.info(f"· розбавлення {d['outsideShare']:.1f}: NDCG валідація {d['validation']['ndcg']:.3f}, "
                       f"своя спільнота серед перших {report['config']['k']} {d['ownCommunityShareAtK']:.0%}")

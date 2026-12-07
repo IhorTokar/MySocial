@@ -101,6 +101,8 @@ public class GraphView extends Region {
         double x;
         double y;
         double radius;
+        /** Найвищий учасник (найменший y) — над ним стоїть підпис спільноти. */
+        double top = Double.MAX_VALUE;
         int size;
         int innerEdges;
         int outerEdges;
@@ -277,12 +279,13 @@ public class GraphView extends Region {
         }
         double spanX = Math.max(maxX - minX, 1);
         double spanY = Math.max(maxY - minY, 1);
-        double pad = 36;   // px: підписи над спільнотами і краї вузлів
-        baseScale = Math.min((getWidth() - 2 * pad) / spanX, (getHeight() - 2 * pad) / spanY);
+        double pad = 36;      // px: краї вузлів і кружків
+        double padTop = 64;   // зверху більше місця — там підписи спільнот
+        baseScale = Math.min((getWidth() - 2 * pad) / spanX, (getHeight() - pad - padTop) / spanY);
         baseScale = Math.max(baseScale, 0.01);
         scale = baseScale;
         offsetX = getWidth() / 2 - (minX + maxX) / 2 * scale;
-        offsetY = getHeight() / 2 - (minY + maxY) / 2 * scale + 8;
+        offsetY = (padTop + getHeight() - pad) / 2 - (minY + maxY) / 2 * scale;
         fitted = true;
         redraw();
     }
@@ -434,6 +437,7 @@ public class GraphView extends Region {
             Bubble b = bubbleOf(i);
             if (b != null) {
                 b.radius = Math.max(b.radius, Math.hypot(positions[i][0] - b.x, positions[i][1] - b.y));
+                b.top = Math.min(b.top, positions[i][1]);
             }
         }
         for (int[] e : edges) {
@@ -463,9 +467,9 @@ public class GraphView extends Region {
         return c == null ? null : bubbles.get(c);
     }
 
-    /** Радіус кружка на екрані: трохи менший за «острівець» спільноти, щоб кружки не торкалися. */
+    /** Радіус кружка на екрані: трохи менший за «острівець» спільноти, але вміщує підпис. */
     private double bubbleRadius(Bubble b) {
-        return Math.max(14, b.radius * scale * 0.7 + 6);
+        return Math.max(34, b.radius * scale * 0.7 + 6);   // не менше, ніж треба для підпису
     }
 
     // ===== Малювання =====
@@ -562,7 +566,7 @@ public class GraphView extends Region {
                     continue;
                 }
                 double x = b.x * scale + offsetX;
-                double y = (b.y - b.radius) * scale + offsetY - 8;
+                double y = b.top * scale + offsetY - 14;
                 haloText(g, communityLabels.get(b.community), x, y, text, background);
             }
         }

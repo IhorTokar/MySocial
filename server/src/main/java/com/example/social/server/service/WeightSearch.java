@@ -90,6 +90,30 @@ public final class WeightSearch {
         return RankingMetrics.fromRanks(ranks, uc.totalRelevant(), k);
     }
 
+    /**
+     * Якість ранжування за довільними оцінками кандидатів (напр., від нейромережі):
+     * ті самі метрики й те саме розв'язання нічиїх, що й для формули в {@link #evaluate}.
+     */
+    public static RankingMetrics.Metrics evaluateScores(UserCase uc, double[] total, int k) {
+        if (total.length != uc.size()) {
+            throw new IllegalArgumentException("оцінок " + total.length + ", а кандидатів " + uc.size());
+        }
+        List<Integer> ranks = new ArrayList<>();
+        for (int i = 0; i < uc.size(); i++) {
+            if (!uc.relevant()[i]) {
+                continue;
+            }
+            int rank = 1;
+            for (int j = 0; j < uc.size(); j++) {
+                if (j != i && ahead(total, uc.tieBreak(), j, i)) {
+                    rank++;
+                }
+            }
+            ranks.add(rank);
+        }
+        return RankingMetrics.fromRanks(ranks.stream().mapToInt(Integer::intValue).toArray(), uc.totalRelevant(), k);
+    }
+
     /** Номери кандидатів за спаданням гібридної оцінки (той самий порядок, що й в evaluate). */
     public static List<Integer> order(UserCase uc, double[] w, double followedBonus) {
         double[] total = totals(uc, w, followedBonus);

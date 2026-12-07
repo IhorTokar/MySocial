@@ -27,7 +27,7 @@
 | `server/` | Java 21, Spring Boot 3.3, Spring Security (JWT), Flyway | REST API, WebSocket, рекомендації, аналіз спільнот |
 | `client/` | JavaFX 21 | Настільний клієнт |
 | `shared/` | Java | DTO, спільні для сервера й клієнта |
-| `nlp-service/` | Python, FastAPI, sentence-transformers | Вектори текстів, тональність (`cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual`) |
+| `nlp-service/` | Python, FastAPI, sentence-transformers, PyTorch | Вектори текстів, тональність (`cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual`), нейромережа ранжування стрічки (`ranker.py`, ListNet) |
 | `tools/report/` | Python | Генератор даних, демонстрація, графіки для звіту |
 | `docker-compose.yml` | PostgreSQL 16 + pgvector, Neo4j 5 + GDS, pgAdmin | Бази даних і NLP-сервіс |
 

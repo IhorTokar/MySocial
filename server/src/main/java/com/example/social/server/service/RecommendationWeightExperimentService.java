@@ -70,6 +70,7 @@ public class RecommendationWeightExperimentService {
     private final GraphSyncService graphSyncService;
     private final GraphEmbeddingService graphEmbeddingService;
     private final RecommendationService recommendationService;
+    private final NeuralRankerService neuralRanker;
     private final Driver neo4jDriver;
 
     public RecommendationWeightExperimentService(UserService userService,
@@ -83,6 +84,7 @@ public class RecommendationWeightExperimentService {
                                                  GraphSyncService graphSyncService,
                                                  GraphEmbeddingService graphEmbeddingService,
                                                  RecommendationService recommendationService,
+                                                 NeuralRankerService neuralRanker,
                                                  Driver neo4jDriver) {
         this.userService = userService;
         this.userRepository = userRepository;
@@ -95,6 +97,7 @@ public class RecommendationWeightExperimentService {
         this.graphSyncService = graphSyncService;
         this.graphEmbeddingService = graphEmbeddingService;
         this.recommendationService = recommendationService;
+        this.neuralRanker = neuralRanker;
         this.neo4jDriver = neo4jDriver;
     }
 
@@ -354,7 +357,10 @@ public class RecommendationWeightExperimentService {
                 perUserNdcg.put(m.name(), ndcgs);
             }
 
-            // 9a. ціна розбавлення постами інших спільнот: поточні ваги, частка 0 (без розбавлення) і OUTSIDE_SHARES
+            // 9a. нейромережа ранжування: навчається на користувачах «підбору», перевіряється на решті
+            Map<String, Object> neuralReport = neuralRanking(cases, isTuning, p, methodReports, perUserNdcg);
+
+            // 9b. ціна розбавлення постами інших спільнот: поточні ваги, частка 0 (без розбавлення) і OUTSIDE_SHARES
             List<Map<String, Object>> dilution = new ArrayList<>();
             List<Double> shares = new ArrayList<>(List.of(0.0));
             Arrays.stream(OUTSIDE_SHARES).forEach(shares::add);
@@ -415,6 +421,7 @@ public class RecommendationWeightExperimentService {
             bestReport.put("validationNdcg", r4(valNdcg[bestIdx]));
             report.put("bestOnTuning", bestReport);
             report.put("methods", methodReports);
+            report.put("neuralRanker", neuralReport);
             report.put("dilution", dilution);
             report.put("userGroups", Arrays.stream(boxed(isTuning)).map(t -> t ? "tuning" : "validation").toList());
             report.put("perUserNdcg", perUserNdcg);
@@ -481,6 +488,105 @@ public class RecommendationWeightExperimentService {
     }
 
     // ===== допоміжне =====
+
+    /**
+     * Навчання й перевірка нейромережі ранжування на тих самих кандидатах і прихованих вподобаннях,
+     * що й формула. Додає рядок «neural» до порівняння методів і рахує важливість ознак:
+     * наскільки падає NDCG на користувачах «перевірки», якщо перемішати одну ознаку між кандидатами.
+     */
+    private Map<String, Object> neuralRanking(List<WeightSearch.UserCase> cases, boolean[] isTuning, Params p,
+                                              List<Map<String, Object>> methodReports,
+                                              Map<String, Object> perUserNdcg) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        List<double[]> allX = new ArrayList<>();
+        int[] offsets = new int[cases.size() + 1];
+        List<double[]> trainX = new ArrayList<>();
+        List<Integer> trainY = new ArrayList<>();
+        List<Integer> trainG = new ArrayList<>();
+        for (int i = 0; i < cases.size(); i++) {
+            List<double[]> rows = NeuralRankerService.features(cases.get(i));
+            offsets[i + 1] = offsets[i] + rows.size();
+            allX.addAll(rows);
+            if (isTuning[i]) {
+                for (int c = 0; c < rows.size(); c++) {
+                    trainX.add(rows.get(c));
+                    trainY.add(cases.get(i).relevant()[c] ? 1 : 0);
+                    trainG.add(i);
+                }
+            }
+        }
+
+        Map<String, Object> training = neuralRanker.train(trainX, trainY, trainG, p.seed());
+        double[] scores = training == null ? null : neuralRanker.score(allX);
+        if (scores == null) {
+            out.put("available", false);
+            log.warn("Нейромережа ранжування недоступна — експеримент без неї");
+            return out;
+        }
+
+        RankingMetrics.Metrics[] perUser = new RankingMetrics.Metrics[cases.size()];
+        List<RankingMetrics.Metrics> tuneList = new ArrayList<>();
+        List<RankingMetrics.Metrics> valList = new ArrayList<>();
+        double[] ndcgs = new double[cases.size()];
+        for (int i = 0; i < cases.size(); i++) {
+            perUser[i] = WeightSearch.evaluateScores(cases.get(i),
+                    Arrays.copyOfRange(scores, offsets[i], offsets[i + 1]), p.k());
+            (isTuning[i] ? tuneList : valList).add(perUser[i]);
+            ndcgs[i] = r4(perUser[i].ndcg());
+        }
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("name", "neural");
+        row.put("weights", List.of());
+        row.put("followedBonus", 0.0);
+        row.put("tuning", metricsMap(RankingMetrics.mean(tuneList)));
+        row.put("validation", metricsMap(RankingMetrics.mean(valList)));
+        methodReports.add(row);
+        perUserNdcg.put("neural", ndcgs);
+        double base = RankingMetrics.mean(valList).ndcg();
+
+        // важливість ознак: перемішати одну ознаку між кандидатами користувачів «перевірки»
+        List<Integer> valCases = new ArrayList<>();
+        for (int i = 0; i < cases.size(); i++) {
+            if (!isTuning[i]) {
+                valCases.add(i);
+            }
+        }
+        Map<String, Object> importance = new LinkedHashMap<>();
+        for (int f = 0; f < NeuralRankerService.FEATURES.size(); f++) {
+            List<double[]> valX = new ArrayList<>();
+            for (int i : valCases) {
+                for (int r = offsets[i]; r < offsets[i + 1]; r++) {
+                    valX.add(allX.get(r).clone());
+                }
+            }
+            List<Double> column = new ArrayList<>();
+            for (double[] x : valX) {
+                column.add(x[f]);
+            }
+            Collections.shuffle(column, new Random(p.seed() + 100 + f));
+            for (int r = 0; r < valX.size(); r++) {
+                valX.get(r)[f] = column.get(r);
+            }
+            double[] shuffled = neuralRanker.score(valX);
+            if (shuffled == null) {
+                break;
+            }
+            List<RankingMetrics.Metrics> list = new ArrayList<>();
+            int at = 0;
+            for (int i : valCases) {
+                int n = offsets[i + 1] - offsets[i];
+                list.add(WeightSearch.evaluateScores(cases.get(i), Arrays.copyOfRange(shuffled, at, at + n), p.k()));
+                at += n;
+            }
+            importance.put(NeuralRankerService.FEATURES.get(f), r4(base - RankingMetrics.mean(list).ndcg()));
+        }
+
+        out.put("available", true);
+        out.put("training", training);
+        out.put("validationNdcg", r4(base));
+        out.put("featureImportance", importance);
+        return out;
+    }
 
     private void removeGraphNodes() {
         try (Session session = neo4jDriver.session()) {

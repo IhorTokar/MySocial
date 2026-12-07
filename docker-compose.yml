@@ -68,6 +68,8 @@ services:
     volumes:
       # кеш моделей Hugging Face (~2 ГБ): не завантажуються заново при кожному перестворенні контейнера
       - social-hf-cache:/root/.cache/huggingface
+      # навчена нейромережа ранжування стрічки: переживає перезапуск контейнера
+      - social-models:/app/models
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
       interval: 10s
@@ -80,3 +82,4 @@ volumes:
   social-pgadmin-data:
   social-neo4j-data:
   social-hf-cache:
+  social-models:

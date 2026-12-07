@@ -1,9 +1,12 @@
 import logging
+import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 from transformers import pipeline
+
+from ranker import Ranker
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("nlp-service")
@@ -15,6 +18,9 @@ EMBEDDING_MODEL_NAME = "paraphrase-multilingual-mpnet-base-v2"
 SENTIMENT_MODEL_NAME = "cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual"
 
 app = FastAPI(title="Social Network NLP Service")
+
+# Нейромережа ранжування стрічки: навчається на запит сервера, зберігається у томі /app/models
+ranker = Ranker(os.environ.get("RANKER_PATH", "/app/models/ranker.pt"))
 
 logger.info("Loading embedding model %s...", EMBEDDING_MODEL_NAME)
 embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
@@ -74,3 +80,41 @@ def sentiment(request: EmbedRequest):
     confidence = float(result["score"])
     base_score = label_score(label)
     return SentimentResponse(label=label, confidence=confidence, sentiment=base_score * confidence)
+
+
+# ---------- Нейромережа ранжування стрічки ----------
+
+class RankerTrainRequest(BaseModel):
+    features: list[list[float]]   # [кандидат][ознака], порядок ознак — ranker.FEATURES
+    labels: list[int]             # 1 — людина вподобала цей допис
+    groups: list[int]             # номер користувача, якому показано кандидата
+    seed: int = 42
+    max_epochs: int = 200
+
+
+class RankerScoreRequest(BaseModel):
+    features: list[list[float]]
+
+
+@app.post("/ranker/train")
+def ranker_train(request: RankerTrainRequest):
+    try:
+        report = ranker.train(request.features, request.labels, request.groups,
+                              seed=request.seed, max_epochs=request.max_epochs)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    logger.info("Ranker trained: %s", report)
+    return report
+
+
+@app.post("/ranker/score")
+def ranker_score(request: RankerScoreRequest):
+    try:
+        return {"scores": ranker.score(request.features)}
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.get("/ranker/info")
+def ranker_info():
+    return ranker.info()

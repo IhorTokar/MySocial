@@ -68,6 +68,26 @@ public class AdminApiService {
                 new TypeReference<RecommendationWeightsDto>() {});
     }
 
+    // ===== Нейромережа ранжування =====
+
+    /** Стан нейромережі ранжування в NLP-сервісі та чи впорядковує вона зараз стрічку. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record NeuralRankerStatus(boolean available, boolean trained, boolean feedEnabled, String trainedAt,
+                                     String architecture, Integer epochs, Integer bestEpoch, Integer parameters,
+                                     Integer examples, Double validationLoss) {
+    }
+
+    public NeuralRankerStatus getNeuralRanker() throws IOException, InterruptedException, AdminApiException {
+        return read(apiClient.get("/api/admin/neural-ranker"), new TypeReference<NeuralRankerStatus>() {});
+    }
+
+    /** true — стрічку впорядковує нейромережа, false — формула. */
+    public NeuralRankerStatus setNeuralRanker(boolean enabled)
+            throws IOException, InterruptedException, AdminApiException {
+        return read(apiClient.put("/api/admin/neural-ranker", java.util.Map.of("enabled", enabled)),
+                new TypeReference<NeuralRankerStatus>() {});
+    }
+
     // ===== Користувачі =====
 
     public List<AdminUserDto> searchUsers(String query) throws IOException, InterruptedException, AdminApiException {
