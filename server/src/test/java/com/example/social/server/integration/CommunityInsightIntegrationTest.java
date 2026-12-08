@@ -7,7 +7,7 @@ import com.example.social.server.service.SeedGeneratorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.HashMap;
@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
  */
 class CommunityInsightIntegrationTest extends IntegrationTestBase {
 
-    @MockBean
+    @MockitoBean
     private CommunityGraph graph;
 
     @Autowired

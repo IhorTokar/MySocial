@@ -35,7 +35,7 @@ services:
       - social-pgadmin-data:/var/lib/pgadmin
 
   neo4j:
-    image: neo4j:5.23-community
+    image: neo4j:5.26-community
     container_name: social-neo4j
     restart: unless-stopped
     environment:
